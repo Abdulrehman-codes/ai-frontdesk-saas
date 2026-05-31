@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.api import tenants, ingest, chat, voice, bookings, analytics
+from app.api import tenants, ingest, chat, voice, bookings, analytics, onboard, demo
 
 settings = get_settings()
 
@@ -20,6 +20,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(onboard.router, prefix="/api/v1")
+app.include_router(demo.router, prefix="/api/v1")
 app.include_router(tenants.router, prefix="/api/v1")
 app.include_router(ingest.router, prefix="/api/v1")
 app.include_router(chat.router, prefix="/api/v1")

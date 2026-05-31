@@ -18,12 +18,14 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       setError(error.message);
       setLoading(false);
     } else {
-      router.push("/dashboard");
+      // If no tenant_id yet, send to onboarding
+      const tenantId = data.user?.app_metadata?.tenant_id;
+      router.push(tenantId ? "/dashboard" : "/onboard");
     }
   }
 

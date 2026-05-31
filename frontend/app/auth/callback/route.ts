@@ -7,7 +7,13 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = await createClient();
-    await supabase.auth.exchangeCodeForSession(code);
+    const { data } = await supabase.auth.exchangeCodeForSession(code);
+
+    // New user: no tenant_id in app_metadata yet → go to onboarding
+    const tenantId = data.user?.app_metadata?.tenant_id;
+    if (!tenantId) {
+      return NextResponse.redirect(`${origin}/onboard`);
+    }
   }
 
   return NextResponse.redirect(`${origin}/dashboard`);

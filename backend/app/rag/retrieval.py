@@ -1,19 +1,18 @@
 """
 Vector retrieval + reranking.
 
-1. Embed the query with Gemini text-embedding-004 (retrieval_query task).
+1. Embed the query locally via sentence-transformers (all-mpnet-base-v2).
 2. ANN search via pgvector cosine distance, tenant-scoped.
 3. Rerank with a cross-encoder (sentence-transformers) or fall back to
-   LLM-judge rerank if the model is unavailable.
+   cosine similarity order if the model is unavailable.
 """
 from uuid import UUID
 from dataclasses import dataclass
 import asyncio
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, text
+from sqlalchemy import text
 
-from app.db.models import Chunk
 from app.providers.embeddings import embed_query
 
 TOP_K_RETRIEVE = 20
@@ -37,16 +36,19 @@ async def retrieve(
     loop = asyncio.get_event_loop()
     q_embedding = await loop.run_in_executor(None, embed_query, query)
 
-    # pgvector cosine distance (<=> operator), tenant-scoped
+    # Format as pgvector literal string, passed as a plain text bind value.
+    # Use CAST(:emb AS vector) — avoids the ::vector cast conflicting with
+    # SQLAlchemy's :param syntax.
     embedding_str = "[" + ",".join(map(str, q_embedding)) + "]"
+
     raw = await db.execute(
         text(
             """
             SELECT id, content, metadata_json,
-                   1 - (embedding <=> :emb::vector) AS score
+                   1 - (embedding <=> CAST(:emb AS vector)) AS score
             FROM chunks
             WHERE tenant_id = :tid
-            ORDER BY embedding <=> :emb::vector
+            ORDER BY embedding <=> CAST(:emb AS vector)
             LIMIT :k
             """
         ),
@@ -64,8 +66,7 @@ async def retrieve(
         for row in rows
     ]
 
-    reranked = await _rerank(query, candidates, top_k)
-    return reranked
+    return await _rerank(query, candidates, top_k)
 
 
 async def _rerank(
@@ -73,6 +74,8 @@ async def _rerank(
     candidates: list[RetrievedChunk],
     top_k: int,
 ) -> list[RetrievedChunk]:
+    if not candidates:
+        return []
     try:
         from sentence_transformers import CrossEncoder
 
@@ -86,5 +89,4 @@ async def _rerank(
         return candidates[:top_k]
 
     except Exception:
-        # Fallback: return top-k by cosine similarity
         return candidates[:top_k]

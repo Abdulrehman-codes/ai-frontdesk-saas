@@ -68,9 +68,9 @@ def upgrade() -> None:
     # Change the column type to vector(768) after creating with Text placeholder
     op.execute("ALTER TABLE chunks ALTER COLUMN embedding TYPE vector(768) USING NULL")
 
-    # IVFFlat index for ANN search (built once we have data)
+    # HNSW index for ANN search (works on empty table, unlike IVFFlat)
     op.execute(
-        "CREATE INDEX ix_chunks_embedding ON chunks USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100)"
+        "CREATE INDEX ix_chunks_embedding ON chunks USING hnsw (embedding vector_cosine_ops)"
     )
 
     op.create_table(
@@ -87,12 +87,14 @@ def upgrade() -> None:
         "messages",
         sa.Column("id", UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")),
         sa.Column("conversation_id", UUID(as_uuid=True), sa.ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("tenant_id", UUID(as_uuid=True), sa.ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False),
         sa.Column("role", sa.String(20), nullable=False),
         sa.Column("content", sa.Text, nullable=False, server_default=""),
         sa.Column("tool_calls_json", JSONB, nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
     )
     op.create_index("ix_messages_conversation_id", "messages", ["conversation_id"])
+    op.create_index("ix_messages_tenant_id", "messages", ["tenant_id"])
 
     op.create_table(
         "leads",

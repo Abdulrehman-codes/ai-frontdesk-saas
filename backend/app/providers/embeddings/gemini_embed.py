@@ -1,22 +1,30 @@
-import google.generativeai as genai
-from app.core.config import get_settings
+"""
+Local embeddings via sentence-transformers (HuggingFace).
+Model: all-mpnet-base-v2 — 768 dims, matches pgvector column.
+Runs fully in-process, no API key or network call needed.
+"""
+from sentence_transformers import SentenceTransformer
 
-settings = get_settings()
-genai.configure(api_key=settings.gemini_api_key)
-
-EMBEDDING_MODEL = "models/text-embedding-004"
+EMBEDDING_MODEL = "all-mpnet-base-v2"
 EMBEDDING_DIM = 768
+
+_model: SentenceTransformer | None = None
+
+
+def _get_model() -> SentenceTransformer:
+    global _model
+    if _model is None:
+        _model = SentenceTransformer(EMBEDDING_MODEL)
+    return _model
 
 
 def embed_text(text: str) -> list[float]:
-    result = genai.embed_content(model=EMBEDDING_MODEL, content=text, task_type="retrieval_document")
-    return result["embedding"]
+    return _get_model().encode(text, convert_to_numpy=True).tolist()
 
 
 def embed_query(text: str) -> list[float]:
-    result = genai.embed_content(model=EMBEDDING_MODEL, content=text, task_type="retrieval_query")
-    return result["embedding"]
+    return _get_model().encode(text, convert_to_numpy=True).tolist()
 
 
 def embed_batch(texts: list[str]) -> list[list[float]]:
-    return [embed_text(t) for t in texts]
+    return _get_model().encode(texts, convert_to_numpy=True).tolist()

@@ -66,7 +66,7 @@ async def send_message(
         await db.refresh(conv)
 
     # Persist user message
-    user_msg = Message(conversation_id=conv.id, role="user", content=payload.message)
+    user_msg = Message(conversation_id=conv.id, tenant_id=current_user.tenant_id, role="user", content=payload.message)
     db.add(user_msg)
     await db.commit()
 
@@ -97,6 +97,7 @@ async def send_message(
                 # Persist assistant message
                 assistant_msg = Message(
                     conversation_id=conv.id,
+                    tenant_id=current_user.tenant_id,
                     role="assistant",
                     content="".join(full_response),
                     tool_calls_json=tool_calls if tool_calls else None,

@@ -122,6 +122,7 @@ class Message(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     conversation_id = Column(UUID(as_uuid=True), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
     role = Column(String(20), nullable=False)   # user | assistant | tool
     content = Column(Text, nullable=False, default="")
     tool_calls_json = Column(JSONB, nullable=True)
@@ -129,7 +130,10 @@ class Message(Base):
 
     conversation = relationship("Conversation", back_populates="messages")
 
-    __table_args__ = (Index("ix_messages_conversation_id", "conversation_id"),)
+    __table_args__ = (
+        Index("ix_messages_conversation_id", "conversation_id"),
+        Index("ix_messages_tenant_id", "tenant_id"),
+    )
 
 
 # ---------------------------------------------------------------------------
